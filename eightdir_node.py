@@ -189,7 +189,7 @@ def _decontaminate(rgb, alpha, strength, bg=1.0):
     return (rgb * (1.0 - s) + fg * s).astype(np.float32)
 
 
-def _assign_blocks(alpha_full, ybnd, xbnd, cols, frag_ratio):
+def _assign_blocks(alpha_full, ybnd, row_xbnd, cols, frag_ratio):
     """
     全图连通标记 + 按质心把每块归属到格子。
 
@@ -219,9 +219,27 @@ def _assign_blocks(alpha_full, ybnd, xbnd, cols, frag_ratio):
             continue                                   # 碎片，丢弃
         cy, cx = cents[i - 1]
         r = min(rows - 1, max(0, int(np.searchsorted(ybnd, cy, "right") - 1)))
-        c = min(cols - 1, max(0, int(np.searchsorted(xbnd, cx, "right") - 1)))
+        c = min(cols - 1, max(0, int(np.searchsorted(row_xbnd[r], cx, "right") - 1)))
         out.setdefault(r * cols + c, []).append(i)
     return lab, out
+
+
+def _check_visible_directions(outs, names):
+    missing, partial = [], []
+    for name, out in zip(names, outs):
+        visible = out[..., 3].amax(dim=(1, 2)) >= 1.0 / 255
+        empty_count = int((~visible).sum().item())
+        if empty_count == len(visible):
+            missing.append(name)
+        elif empty_count:
+            partial.append(f"{name} {empty_count}/{len(visible)} 帧")
+    if missing:
+        raise ValueError(
+            f"八方向拆分失败，以下方向的全部帧均无可见像素：{', '.join(missing)}。"
+            "请检查对应位置的透明遮罩与角色是否相连。"
+        )
+    if partial:
+        print(f"[Ruinode-8Dir] 部分帧无可见像素：{'，'.join(partial)}")
 
 
 def _bbox(alpha, thr=0.02):
@@ -440,6 +458,13 @@ class RuiEightDirSplit:
         # 格子边界按浮点等分再取整，避免整除不尽时累计误差（如 1112/3）
         ybnd = [int(round(r * H / rows)) for r in range(rows + 1)]
         xbnd = [int(round(c * W / cols)) for c in range(cols + 1)]
+        row_xbnd = [xbnd] * rows
+        standard_layout = cols == rows == 3 and empties == {4}
+        if standard_layout:
+            # 中间行只有左右两个位置，让两格在画面中线相接，中心空格宽度为零。
+            middle = int(round(W / 2))
+            row_xbnd[1] = [0, middle, middle, W]
+        check_visible = standard_layout and mode != "none"
 
         pad = int(crop_padding)
         # 注意不要因为 bg_mode=不处理 就跳过这条路径：那样会退回严格格线切分，
@@ -472,7 +497,7 @@ class RuiEightDirSplit:
             fanc = [[None] * B for _ in range(n_dir)]     # 每帧各自的锚点
             for b in range(B):
                 la = locate_alpha(b)
-                lab, groups = _assign_blocks(la, ybnd, xbnd, cols,
+                lab, groups = _assign_blocks(la, ybnd, row_xbnd, cols,
                                              fragment_threshold)
                 if lab is None:
                     continue
@@ -525,7 +550,7 @@ class RuiEightDirSplit:
                 for b in range(B):
                     la = locate_alpha(b)
                     af = frame_alpha(b)
-                    lab, groups = _assign_blocks(la, ybnd, xbnd, cols,
+                    lab, groups = _assign_blocks(la, ybnd, row_xbnd, cols,
                                                  fragment_threshold)
                     for di, cid in enumerate(cell_ids):
                         bb = fbox[di][b]
@@ -554,6 +579,8 @@ class RuiEightDirSplit:
                 for di in range(n_dir):
                     notes.append(f"{di + 1}.{names[di]} 格{cell_ids[di]}")
                     outs[di] = torch.from_numpy(outs[di])
+                if check_visible:
+                    _check_visible_directions(outs, names)
                 align_note = (
                     f"\n统一画布 {cw}×{ch}，锚点({_ANCHOR_LABEL.get(anchor_kind, anchor_kind)})"
                     f"位于 ({canvas_anchor[0]:.1f}, {canvas_anchor[1]:.1f})"
@@ -574,6 +601,7 @@ class RuiEightDirSplit:
             final = []
             for di, cid in enumerate(cell_ids):
                 r, c = divmod(cid, cols)
+                xbnd = row_xbnd[r]
                 if auto_crop and boxes[di] is not None:
                     y0, y1, x0, x1 = boxes[di]
                     y0 = max(0, y0 - pad); x0 = max(0, x0 - pad)
@@ -592,7 +620,7 @@ class RuiEightDirSplit:
             for b in range(B):
                 la = locate_alpha(b)
                 af = frame_alpha(b)
-                lab, groups = _assign_blocks(la, ybnd, xbnd, cols, fragment_threshold)
+                lab, groups = _assign_blocks(la, ybnd, row_xbnd, cols, fragment_threshold)
                 for di, cid in enumerate(cell_ids):
                     y0, y1, x0, x1 = final[di]
                     rgb = rgb_all[b, y0:y1, x0:x1]
@@ -629,6 +657,7 @@ class RuiEightDirSplit:
                 af = frame_alpha(b)
                 for di, cid in enumerate(cell_ids):
                     r, c = divmod(cid, cols)
+                    xbnd = row_xbnd[r]
                     y0, y1, x0, x1 = ybnd[r], ybnd[r + 1], xbnd[c], xbnd[c + 1]
                     rgb = rgb_all[b, y0:y1, x0:x1]
                     alpha = af[y0:y1, x0:x1]
@@ -663,6 +692,8 @@ class RuiEightDirSplit:
                 notes.append(f"{di + 1}.{names[di]} 格{cell_ids[di]} "
                              f"{x1 - x0}×{y1 - y0}")
 
+        if check_visible:
+            _check_visible_directions(outs, names)
         info = (f"输入 {B} 帧 {W}×{H} → {cols}×{rows} 网格，"
                 f"空格 {sorted(empties) if empties else '无'}，"
                 f"得到 {n_dir} 个方向 × {B} 帧\n" + " | ".join(notes))
