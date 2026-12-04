@@ -1,0 +1,93 @@
+import { app } from '../../scripts/app.js';
+import { api } from '../../scripts/api.js';
+
+const style = document.createElement('style');
+style.textContent = `
+.rui-lora-overlay{position:fixed;inset:0;background:#000a;z-index:100000;display:grid;place-items:center;font:14px system-ui;color:#ececf1}
+.rui-lora-dialog{width:min(1240px,94vw);height:88vh;background:#191b21;border:1px solid #454955;border-radius:16px;display:flex;flex-direction:column;box-shadow:0 24px 100px #0009;overflow:hidden}
+.rui-lora-head{padding:18px 22px;border-bottom:1px solid #373b45;display:flex;gap:10px;align-items:center}
+.rui-lora-head strong{font-size:20px;flex:1}.rui-lora-dialog button{cursor:pointer;background:#323744;color:#eee;border:1px solid #4c5261;border-radius:7px;padding:8px 12px}
+.rui-lora-toolbar{display:flex;gap:8px;padding:12px 20px;flex-wrap:wrap}.rui-lora-dialog input{background:#111319;border:1px solid #444b5a;color:#fff;border-radius:7px;padding:10px;min-width:80px}.rui-lora-path{flex:2}.rui-lora-search{flex:1}
+.rui-lora-main{display:flex;min-height:0;flex:1}.rui-lora-folders{width:220px;flex-shrink:0;overflow:auto;border-right:1px solid #373b45;padding:12px;display:flex;flex-direction:column;gap:6px}.rui-lora-folders button{text-align:left;overflow-wrap:anywhere}
+.rui-lora-content{flex:1;min-width:0;overflow:auto;padding:14px 20px}.rui-lora-grid{columns:180px;column-gap:14px}
+.rui-lora-card{break-inside:avoid;display:block;width:100%;padding:0!important;overflow:hidden;text-align:left;margin:0 0 14px;border-radius:10px!important;transition:border-color .15s;background:#242833!important}.rui-lora-card:hover,.rui-lora-card:focus-visible{border-color:#84a9ff!important;outline:2px solid #84a9ff}.rui-lora-card[aria-pressed=true]{border-color:#88b7ff!important;box-shadow:0 0 0 2px #88b7ff}
+.rui-lora-card img{display:block;width:100%;height:auto;min-height:48px;max-height:380px;object-fit:contain;background:#101218}.rui-lora-empty{height:146px;display:grid;place-items:center;color:#9ca9bc;font-size:24px;background:linear-gradient(140deg,#2c364a,#161c28)}.rui-lora-name{display:block;padding:12px;overflow-wrap:anywhere;line-height:1.5}.rui-lora-status{padding:10px 20px;color:#aeb9cb;border-top:1px solid #373b45;white-space:pre-wrap}
+@media(max-width:650px){.rui-lora-folders{width:135px}.rui-lora-grid{columns:145px}.rui-lora-dialog{height:94vh}}
+`;
+document.head.append(style);
+const el = (tag, cls, txt) => { const x=document.createElement(tag); if(cls)x.className=cls;if(txt!=null)x.textContent=txt;return x; };
+let closeActive;
+export function openLoraPicker(node, widget){
+    closeActive?.();
+    const overlay=el('div','rui-lora-overlay'), dialog=el('div','rui-lora-dialog');
+    dialog.role='dialog';dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label','可视化 LoRA 文件选择器');
+    const head=el('div','rui-lora-head'), title=el('strong',null,'选择 LoRA · 可视化素材库');
+    const close=el('button',null,'关闭 ×');head.append(title,close);
+    const bar=el('div','rui-lora-toolbar'), home=el('button',null,'盘符 / 根目录'),up=el('button',null,'上一级'), path=el('input','rui-lora-path'), go=el('button',null,'进入目录'), search=el('input','rui-lora-search'), clear=el('button',null,'不使用 LoRA');
+    path.placeholder='输入本机目录，例如 E:\\Models\\loras';path.setAttribute('aria-label','目录路径');search.placeholder='搜索当前目录的 LoRA 名称';search.setAttribute('aria-label','搜索 LoRA');
+    bar.append(home,up,path,go,search,clear);
+    const main=el('div','rui-lora-main'),folders=el('nav','rui-lora-folders'),content=el('div','rui-lora-content'),grid=el('div','rui-lora-grid'),status=el('div','rui-lora-status','正在读取目录…');
+    content.append(grid);main.append(folders,content);dialog.append(head,bar,main,status);overlay.append(dialog);document.body.append(overlay);
+    const oldFocus=document.activeElement;let disposed=false,request=0,data={dirs:[],files:[]};
+    const finish=()=>{disposed=true;overlay.remove();document.removeEventListener('keydown',key);if(closeActive===finish)closeActive=null;oldFocus?.focus?.();};
+    const key=e=>{if(e.key==='Escape'){e.stopPropagation();finish();}};document.addEventListener('keydown',key);closeActive=finish;
+    overlay.addEventListener('pointerdown',e=>e.stopPropagation());
+    overlay.addEventListener('keydown',e=>{key(e);e.stopPropagation();});
+    close.onclick=finish;overlay.onclick=e=>{if(e.target===overlay)finish();};
+    const select=value=>{widget.value=value;widget.callback?.(value);node.graph?.setDirtyCanvas(true,true);finish();};clear.onclick=()=>select('None');
+    const render=()=>{
+        grid.replaceChildren();const q=search.value.trim().toLocaleLowerCase();const files=data.files.filter(f=>f.name.toLocaleLowerCase().includes(q));
+        for(const f of files){
+            const card=el('button','rui-lora-card');card.title=f.path;card.setAttribute('aria-pressed',String(widget.value===f.value));
+            const placeholder=()=>el('div','rui-lora-empty','LoRA · 无预览');
+            if(f.thumbnail){const im=el('img');im.loading='lazy';im.alt=f.name;im.src=api.apiURL('/ruinode/loras/thumbnail/'+f.thumbnail);im.onerror=()=>im.replaceWith(placeholder());card.append(im);}else card.append(placeholder());
+            card.append(el('span','rui-lora-name',f.name));card.onclick=()=>select(f.value);grid.append(card);
+        }
+        if(!files.length)grid.append(el('p',null,q?'没有匹配的 LoRA':'此目录没有支持的 LoRA 文件，请进入子目录。'));
+        status.textContent=`${data.dirs.length} 个目录 · ${files.length} / ${data.files.length} 个 LoRA　|　缩略图取同目录同名图片　|　浏览的是 ComfyUI 服务器本机磁盘`;
+    };
+    const load=async p=>{
+        const id=++request;status.textContent='正在读取目录…';
+        try{const res=await api.fetchApi('/ruinode/loras/browse?path='+encodeURIComponent(p));const next=await res.json();if(disposed||id!==request)return;if(!res.ok)throw Error(next.error||'目录读取失败');data=next;path.value=data.path;node.properties ||= {};node.properties.ruiLoraDirectory=data.path;folders.replaceChildren();
+            for(const d of data.dirs){const b=el('button',null,'📁 '+d.name);b.title=d.path;b.onclick=()=>{search.value='';load(d.path);};folders.append(b);}render();content.scrollTop=0;
+        }catch(err){if(!disposed&&id===request)status.textContent='读取失败：'+err.message;}
+    };
+    search.oninput=render;go.onclick=()=>load(path.value.trim());path.onkeydown=e=>{if(e.key==='Enter')load(path.value.trim());};home.onclick=()=>load('');up.onclick=()=>load(data.parent||'');
+    load(node.properties?.ruiLoraDirectory||'');search.focus();
+}
+
+function visibility(node){
+    const mode=node.widgets.find(w=>w.name==='mode')?.value||'simple';
+    const count=Number(node.widgets.find(w=>w.name==='num_loras')?.value||1);
+    for(const w of node.widgets){const m=w.name.match(/^lora_(\d+)_(.+)$/);if(!m)continue;
+        const shown=Number(m[1])<=count && (m[2]==='name'||(mode==='simple'?m[2]==='strength':m[2]!=='strength'));
+        if(!w._ruiOriginal)w._ruiOriginal={type:w.type,computeSize:w.computeSize,draw:w.draw};
+        if(shown){w.type=w._ruiOriginal.type;w.computeSize=w._ruiOriginal.computeSize;w.draw=w._ruiOriginal.draw;}
+        else{w.type='rui_hidden';w.computeSize=()=>[0,-4];w.draw=()=>{};}
+    }
+    const size=node.computeSize();node.setSize([Math.max(node.size[0],360),size[1]]);node.graph?.setDirtyCanvas(true,true);
+}
+app.registerExtension({
+    name:'Ruinode.VisualLoraStack',
+    async beforeRegisterNodeDef(type,data){
+        if(data.name!=='RuiLoraStack')return;
+        const created=type.prototype.onNodeCreated;
+        type.prototype.onNodeCreated=function(){const out=created?.apply(this,arguments);const node=this;
+            for(const w of this.widgets||[]){
+                w.label=({toggle:'开关',mode:'模式',num_loras:'LoRA 数量'})[w.name] || w.label;
+                const labelMatch=w.name.match(/^lora_(\d+)_(name|strength|model_strength|clip_strength)$/);
+                if(labelMatch)w.label='LoRA '+labelMatch[1]+' · '+({name:'名称',strength:'权重',model_strength:'模型权重',clip_strength:'CLIP 权重'})[labelMatch[2]];
+                if(/^lora_\d+_name$/.test(w.name)){
+                    w.type='rui_lora_picker';
+                    w.draw=function(ctx,n,width,y,height){ctx.fillStyle='#222936';ctx.beginPath();ctx.roundRect(10,y,width-20,height||20,5);ctx.fill();ctx.fillStyle='#e7edf8';ctx.font='12px sans-serif';let s=String(this.value||'None').split(/[\\/]/).pop();if(s==='None')s='点击选择 LoRA…';while(s.length>1&&ctx.measureText(s).width>width-48)s=s.slice(0,-2)+'…';ctx.fillText(s,20,y+14);};
+                    w.computeSize=width=>[width,24];
+                    w.mouse=(event)=>{if(event.type==='pointerdown'||event.type==='mousedown'){openLoraPicker(node,w);return true;}return true;};
+                }
+                if(w.name==='mode'||w.name==='num_loras'){const cb=w.callback;w.callback=function(){const out=cb?.apply(this,arguments);visibility(node);return out;};}
+            }
+            visibility(this);return out;
+        };
+        const configured=type.prototype.onConfigure;
+        type.prototype.onConfigure=function(){const out=configured?.apply(this,arguments);visibility(this);return out;};
+    }
+});

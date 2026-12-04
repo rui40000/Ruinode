@@ -1,0 +1,218 @@
+{
+  "id": "ab164cbe-0cfa-4902-812d-71c79a4443e6",
+  "revision": 0,
+  "last_node_id": 4,
+  "last_link_id": 2,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "RuiLoraStack",
+      "pos": [
+        50,
+        100
+      ],
+      "size": [
+        380,
+        240
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "optional_lora_stack",
+          "type": "LORA_STACK",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "lora_stack",
+          "type": "LORA_STACK",
+          "links": [
+            1,
+            2
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "RuiLoraStack"
+      },
+      "widgets_values": [
+        true,
+        "simple",
+        1,
+        "None",
+        1.0,
+        1.0,
+        1.0,
+        "None",
+        1.0,
+        1.0,
+        1.0,
+        "None",
+        1.0,
+        1.0,
+        1.0,
+        "None",
+        1.0,
+        1.0,
+        1.0,
+        "None",
+        1.0,
+        1.0,
+        1.0,
+        "None",
+        1.0,
+        1.0,
+        1.0,
+        "None",
+        1.0,
+        1.0,
+        1.0,
+        "None",
+        1.0,
+        1.0,
+        1.0,
+        "None",
+        1.0,
+        1.0,
+        1.0,
+        "None",
+        1.0,
+        1.0,
+        1.0
+      ],
+      "title": "① 点击 LoRA 名称打开卡片浏览器"
+    },
+    {
+      "id": 2,
+      "type": "RuiApplyLoraStack",
+      "pos": [
+        530,
+        100
+      ],
+      "size": [
+        380,
+        240
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "lora_stack",
+          "type": "LORA_STACK",
+          "link": 1
+        },
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": null
+        },
+        {
+          "name": "optional_clip",
+          "type": "CLIP",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "links": []
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "RuiApplyLoraStack"
+      },
+      "widgets_values": [],
+      "title": "② 接基础模型和可选 CLIP 后应用"
+    },
+    {
+      "id": 3,
+      "type": "RuiLoraStackToString",
+      "pos": [
+        530,
+        430
+      ],
+      "size": [
+        380,
+        240
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "lora_stack",
+          "type": "LORA_STACK",
+          "link": 2
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LoRA string",
+          "type": "STRING",
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "RuiLoraStackToString"
+      },
+      "widgets_values": [],
+      "title": "③ 输出 LoRA 字符串"
+    },
+    {
+      "id": 4,
+      "type": "Note",
+      "pos": [
+        50,
+        630
+      ],
+      "size": [
+        380,
+        240
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "Note"
+      },
+      "widgets_values": [
+        "点击 LoRA 名称打开瀑布流浏览器，可浏览盘符或输入目录。预览图与 LoRA 同目录同名，也支持 .preview.png。simple 共用权重；advanced 分别设置模型和 CLIP。接基础模型到②，CLIP 可选，再接采样工作流。外部目录 LoRA 请用 Ruinode 的应用节点。示例不指定基础模型，不会自动调用生成。"
+      ],
+      "title": "使用说明"
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      2,
+      0,
+      "LORA_STACK"
+    ],
+    [
+      2,
+      1,
+      0,
+      3,
+      0,
+      "LORA_STACK"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {},
+  "version": 0.4
+}

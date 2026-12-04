@@ -1413,3 +1413,21 @@ ComfyUI 的预览区不渲染透明，看到黑底是正常现象，不代表 al
 ---
 
 **Happy Creating with Rui-Node🐶!** 🎨✨
+
+### 可视化 LoRA 堆、应用与字符串转换
+
+新增三个节点，分类 `Rui-Node🐶/LoRA🎨`：
+
+- **可视化LoRA堆 / Visual LoRA Stack**：保留 EasyUse 的总开关、simple/advanced、1–10 个槽位、统一权重或模型/CLIP 独立权重、上游堆串联。输出标准 `LORA_STACK` 三元组列表。
+- **应用LoRA堆 / Apply LoRA Stack**：接 MODEL 和可选 CLIP，按顺序加载堆中的 LoRA；支持 ComfyUI 已配置的相对名称和任意目录的绝对路径，使用安全权重加载。
+- **LoRA堆转换为字符串 / LoRA Stack to String**：输出与 Efficiency 相同的 `<lora:名称:模型权重:CLIP权重>`，空格分隔，空堆输出空串。
+
+点击 LoRA 名称打开专用浮层。盘符/根目录入口列出 ComfyUI 的 LoRA 根目录与可用磁盘；可输入绝对目录、进入子目录或返回上一级。卡片采用瀑布流布局，名称在图片下方，支持当前目录名称过滤、选中状态及清空。目录保存在节点属性中，工作流重新打开仍能返回上次位置。
+
+缩略图从同目录读取，按优先级匹配 `名称.png/jpg/jpeg/webp/gif/bmp`、`名称.preview.png` 等，大小写不敏感；也支持 `名称.safetensors.png`。无图时显示占位卡片，仍可选择。缩略图由后端缩放后按需加载，不读取 LoRA 权重生成预览。
+
+选择器浏览的是 **ComfyUI 服务端所在机器**的磁盘（本机运行时就是你的电脑）；文件扩展名按 LoRA 权重格式筛选，但架构适配仍由使用者选择。应用时模型/CLIP 必须与 LoRA 架构匹配。外部目录的绝对路径请交给 Ruinode 应用节点，其他插件不保证支持；重名文件会保留绝对路径以免加载错误。
+
+示例：[可视化LoRA堆.json](example_workflow/可视化LoRA堆.json)。接入自己已有的模型与 CLIP 后即可使用。首次安装或更新需重启 ComfyUI，再 Ctrl+F5 刷新浏览器以加载前端扩展。
+
+实现参考了本机 EasyUse 的节点接口和 Efficiency 的字符串约定；本次代码独立实现，不依赖两个插件。原插件的专用缓存、ResAdapter 特殊补丁不在该节点的通用 LoRA 应用路径中。
