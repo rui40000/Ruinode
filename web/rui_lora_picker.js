@@ -81,6 +81,15 @@ app.registerExtension({
                     w.type='rui_lora_picker';
                     w.draw=function(ctx,n,width,y,height){ctx.fillStyle='#222936';ctx.beginPath();ctx.roundRect(10,y,width-20,height||20,5);ctx.fill();ctx.fillStyle='#e7edf8';ctx.font='12px sans-serif';let s=String(this.value||'None').split(/[\\/]/).pop();if(s==='None')s='点击选择 LoRA…';while(s.length>1&&ctx.measureText(s).width>width-48)s=s.slice(0,-2)+'…';ctx.fillText(s,20,y+14);};
                     w.computeSize=width=>[width,24];
+                    // 新版 LiteGraph 会先把 STRING 转为 TextWidget，内置 onClick
+                    // 优先于旧式 mouse，因此只覆写 mouse 仍会弹 Value 输入框。
+                    // onPointerDown 是内置控件分派之前的公开拦截点；返回 true
+                    // 表示已接管，让真正的点击（松开且未拖动）打开素材库。
+                    w.onPointerDown=(pointer)=>{
+                        pointer.onClick=()=>openLoraPicker(node,w);
+                        return true;
+                    };
+                    // 兼容尚未使用 CanvasPointer 分派的旧版前端。
                     w.mouse=(event)=>{if(event.type==='pointerdown'||event.type==='mousedown'){openLoraPicker(node,w);return true;}return true;};
                 }
                 if(w.name==='mode'||w.name==='num_loras'){const cb=w.callback;w.callback=function(){const out=cb?.apply(this,arguments);visibility(node);return out;};}
