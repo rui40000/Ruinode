@@ -47,6 +47,8 @@ style.textContent = `
 document.head.append(style);
 const el = (tag, cls, txt) => { const x=document.createElement(tag); if(cls)x.className=cls;if(txt!=null)x.textContent=txt;return x; };
 let closeActive;
+const directoryCache = new Map();
+const MAX_CACHED_DIRECTORIES = 8;
 
 const WINDOW_STORAGE_KEY = 'ruinode.loraPicker.window.v1';
 let lastWindowState;
@@ -245,6 +247,7 @@ export function openLoraPicker(node, widget){
             if(f.thumbnail){
                 const im=el('img');
                 const query=new URLSearchParams({file:f.path,image:f.thumbnail});
+                if (f.thumbnail_version) query.set('v', f.thumbnail_version);
                 im.loading='lazy';
                 im.alt=f.name;
                 im.onerror=()=>im.replaceWith(el('div','rui-lora-empty','预览加载失败'));
@@ -265,11 +268,42 @@ export function openLoraPicker(node, widget){
         if(!files.length)grid.append(el('p',null,q?'没有匹配的 LoRA':'此目录没有支持的 LoRA 文件，请进入子目录。'));
         status.textContent=`${data.dirs.length} 个目录 · ${files.length} / ${data.files.length} 个 LoRA　|　缩略图取同目录同名图片　|　浏览的是 ComfyUI 服务器本机磁盘`;
     };
-    const load=async p=>{
-        const id=++request;status.textContent='正在读取目录…';
-        try{const res=await api.fetchApi('/ruinode/loras/browse?path='+encodeURIComponent(p));const next=await res.json();if(disposed||id!==request)return;if(!res.ok)throw Error(next.error||'目录读取失败');data=next;path.value=data.path;node.properties ||= {};node.properties.ruiLoraDirectory=data.path;folders.replaceChildren();
-            for(const d of data.dirs){const b=el('button',null,'📁 '+d.name);b.title=d.path;b.onclick=()=>{search.value='';load(d.path);};folders.append(b);}render();content.scrollTop=0;
-        }catch(err){if(!disposed&&id===request)status.textContent='读取失败：'+err.message;}
+    const showDirectory = next => {
+        const changedDirectory = data.path !== next.path;
+        data = next;
+        path.value = data.path;
+        node.properties ||= {};
+        node.properties.ruiLoraDirectory = data.path;
+        folders.replaceChildren();
+        for (const d of data.dirs) {
+            const button = el('button', null, '📁 ' + d.name);
+            button.title = d.path;
+            button.onclick = () => { search.value = ''; load(d.path); };
+            folders.append(button);
+        }
+        render();
+        if (changedDirectory) content.scrollTop = 0;
+    };
+    const load = async p => {
+        const id = ++request;
+        const cached = directoryCache.get(p);
+        if (cached) showDirectory(cached);
+        else status.textContent = '正在读取目录…';
+        try {
+            const res = await api.fetchApi('/ruinode/loras/browse?path=' + encodeURIComponent(p));
+            const next = await res.json();
+            if (disposed || id !== request) return;
+            if (!res.ok) throw Error(next.error || '目录读取失败');
+            directoryCache.delete(next.path);
+            directoryCache.set(next.path, next);
+            if (directoryCache.size > MAX_CACHED_DIRECTORIES) {
+                directoryCache.delete(directoryCache.keys().next().value);
+            }
+            // 目录没变化时保留卡片，避免重建已经显示的图片。
+            if (!cached || JSON.stringify(cached) !== JSON.stringify(next)) showDirectory(next);
+        } catch (err) {
+            if (!disposed && id === request) status.textContent = '读取失败：' + err.message;
+        }
     };
     search.oninput=render;go.onclick=()=>load(path.value.trim());path.onkeydown=e=>{if(e.key==='Enter')load(path.value.trim());};home.onclick=()=>load('');up.onclick=()=>load(data.parent||'');
     load(node.properties?.ruiLoraDirectory||'');search.focus();

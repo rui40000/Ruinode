@@ -19,6 +19,10 @@ def preview_names(model):
             yield stem + suffix
 
 
+def _thumbnail_version(stat):
+    return f'{stat.st_mtime_ns:x}-{stat.st_ctime_ns:x}-{stat.st_size:x}'
+
+
 def roots():
     return [str(Path(p).resolve()) for p in folder_paths.get_folder_paths('loras')]
 
@@ -61,7 +65,7 @@ def browse(path=''):
     # 单层读取，避免在整块硬盘递归扫描；用户通过目录逐级进入
     with os.scandir(p) as scan:
         entries = sorted(scan, key=lambda x: x.name.casefold())
-    siblings = {x.name.casefold(): x.name for x in entries if x.is_file()}
+    siblings = {x.name.casefold(): x for x in entries if x.is_file()}
     for item in entries:
         try:
             q = Path(item.path)
@@ -70,8 +74,15 @@ def browse(path=''):
             elif item.is_file() and q.suffix.lower() in EXTENSIONS:
                 thumb = next((siblings[name.casefold()] for name in preview_names(q)
                               if name.casefold() in siblings), None)
+                version = None
+                if thumb is not None:
+                    try:
+                        version = _thumbnail_version(thumb.stat())
+                    except OSError:
+                        thumb = None
                 files.append({'name': q.name, 'value': canonical_name(q.resolve()),
-                              'path': str(q), 'thumbnail': thumb, 'size': item.stat().st_size})
+                              'path': str(q), 'thumbnail': thumb.name if thumb else None,
+                              'thumbnail_version': version, 'size': item.stat().st_size})
         except (OSError, ValueError):
             continue
     return {'path': str(p), 'parent': str(p.parent), 'dirs': dirs, 'files': files}
@@ -85,13 +96,17 @@ def thumbnail(model_path, image_name):
     if image_name.casefold() not in {name.casefold() for name in preview_names(model)}:
         raise FileNotFoundError('没有同名预览图片')
     preview = model.parent / image_name
-    with preview.open('rb') as source, Image.open(source) as im:
-        im.seek(0)
-        im = ImageOps.exif_transpose(im).convert('RGB')
-        im.thumbnail((384, 512))
+    with preview.open('rb') as source:
+        version = _thumbnail_version(os.fstat(source.fileno()))
+        with Image.open(source) as im:
+            im.seek(0)
+            resized = ImageOps.exif_transpose(im).convert('RGB')
+        resized.thumbnail((384, 512))
         out = io.BytesIO()
-        im.save(out, 'JPEG', quality=82)
-        return out.getvalue()
+        resized.save(out, 'JPEG', quality=82)
+        if version != _thumbnail_version(os.fstat(source.fileno())):
+            version = None
+        return out.getvalue(), version
 
 
 def register_routes():
@@ -99,16 +114,21 @@ def register_routes():
     @PromptServer.instance.routes.get('/ruinode/loras/browse')
     async def listing(request):
         try:
-            return web.json_response(await asyncio.to_thread(browse, request.query.get('path', '')))
+            return web.json_response(await asyncio.to_thread(browse, request.query.get('path', '')),
+                                     headers={'Cache-Control': 'no-store'})
         except (OSError, ValueError) as e:
             return web.json_response({'error': str(e)}, status=400)
     @PromptServer.instance.routes.get('/ruinode/loras/thumbnail')
     async def preview(request):
         try:
-            data = await asyncio.to_thread(
+            data, version = await asyncio.to_thread(
                 thumbnail, request.query.get('file', ''), request.query.get('image', '')
             )
-            return web.Response(body=data, content_type='image/jpeg', headers={'Cache-Control': 'no-cache'})
+            cache_control = 'no-cache'
+            if version and request.query.get('v') == version:
+                cache_control = 'private, max-age=604800, immutable'
+            return web.Response(body=data, content_type='image/jpeg',
+                                headers={'Cache-Control': cache_control})
         except FileNotFoundError:
             raise web.HTTPNotFound()
         except (OSError, ValueError, Image.DecompressionBombError):

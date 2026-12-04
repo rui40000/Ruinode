@@ -34,10 +34,30 @@ class LoraTests(unittest.TestCase):
             # 图片接口可以在未浏览该目录的进程里直接生成匹配预览。
             isolated = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(isolated)
-            self.assertTrue(isolated.thumbnail(f['path'], f['thumbnail']).startswith(b'\xff\xd8'))
+            data, version = isolated.thumbnail(f['path'], f['thumbnail'])
+            self.assertTrue(data.startswith(b'\xff\xd8'))
+            self.assertEqual(f['thumbnail_version'], version)
             with self.assertRaises(FileNotFoundError):
                 isolated.thumbnail(f['path'], '../模型.PNG')
             with self.assertRaises(ValueError):m.resolve_lora(str(p/'不显示.txt'))
+
+    def test_thumbnail_version_changes_when_image_is_replaced(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(m, 'roots', return_value=[]):
+            p = Path(temp)
+            model = p / 'style.safetensors'
+            model.touch()
+            image = p / 'style.png'
+            Image.new('RGB', (50, 30), 'red').save(image)
+            before = m.browse(temp)['files'][0]['thumbnail_version']
+            self.assertEqual(before, m.browse(temp)['files'][0]['thumbnail_version'])
+
+            Image.new('RGB', (250, 150), 'blue').save(image)
+            after = m.browse(temp)['files'][0]['thumbnail_version']
+            self.assertNotEqual(before, after)
+            self.assertEqual(after, m.thumbnail(str(model), image.name)[1])
+
+            image.unlink()
+            self.assertIsNone(m.browse(temp)['files'][0]['thumbnail_version'])
 
     def test_apply_sequential_and_optional_clip(self):
         import comfy.sd
