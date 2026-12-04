@@ -23,6 +23,7 @@ style.textContent = `
 .rui-lora-head strong{font-size:15px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rui-lora-dialog button{cursor:pointer;background:#323744;color:#eee;border:1px solid #4c5261;border-radius:7px;padding:8px 12px}
 .rui-lora-dialog .rui-lora-head button{flex:none;padding:3px 8px;border-radius:4px;font-size:12px;line-height:16px;white-space:nowrap}
+.rui-lora-dialog .rui-lora-toggle-preview[aria-pressed=true]{background:#284268;border-color:#779de2}
 .rui-lora-toolbar{display:flex;gap:8px;padding:12px 20px;flex-wrap:wrap}.rui-lora-dialog input{background:#111319;border:1px solid #444b5a;color:#fff;border-radius:7px;padding:10px;min-width:80px}.rui-lora-path{flex:2}.rui-lora-search{flex:1}
 .rui-lora-main{position:relative;display:flex;min-height:0;flex:1}.rui-lora-folders{width:220px;flex-shrink:0;overflow:auto;border-right:1px solid #373b45;padding:12px;display:flex;flex-direction:column;gap:6px}.rui-lora-folders[hidden]{display:none}.rui-lora-folders button{text-align:left;overflow-wrap:anywhere}
 .rui-lora-content{flex:1;min-width:0;overflow:auto;padding:10px 12px}.rui-lora-grid{columns:180px;column-gap:8px}
@@ -179,8 +180,12 @@ export function openLoraPicker(node, widget){
     const toggleFolders = el('button', 'rui-lora-toggle-folders', '收起目录');
     toggleFolders.setAttribute('aria-expanded', 'true');
     toggleFolders.setAttribute('aria-controls', 'rui-lora-folder-list');
+    const togglePreview = el('button', 'rui-lora-toggle-preview', '悬停大图：关');
+    togglePreview.type = 'button';
+    togglePreview.setAttribute('aria-label', '悬停大图');
+    togglePreview.setAttribute('aria-pressed', 'false');
     const fullscreen = el('button', 'rui-lora-fullscreen', '全屏');
-    const close=el('button',null,'关闭 ×');head.append(title,toggleFolders,fullscreen,close);
+    const close=el('button',null,'关闭 ×');head.append(title,toggleFolders,togglePreview,fullscreen,close);
     const bar=el('div','rui-lora-toolbar'), home=el('button',null,'盘符 / 根目录'),up=el('button',null,'上一级'), path=el('input','rui-lora-path'), go=el('button',null,'进入目录'), search=el('input','rui-lora-search'), clear=el('button',null,'不使用 LoRA');
     path.placeholder='输入本机目录，例如 E:\\Models\\loras';path.setAttribute('aria-label','目录路径');search.placeholder='搜索当前目录的 LoRA 名称';search.setAttribute('aria-label','搜索 LoRA');
     bar.append(home,up,path,go,search,clear);
@@ -198,7 +203,15 @@ export function openLoraPicker(node, widget){
         hoverPreview.hidden = true;
         hoverPreview.replaceChildren();
     };
+    let previewEnabled = false;
+    togglePreview.onclick = () => {
+        previewEnabled = !previewEnabled;
+        togglePreview.textContent = previewEnabled ? '悬停大图：开' : '悬停大图：关';
+        togglePreview.setAttribute('aria-pressed', String(previewEnabled));
+        if (!previewEnabled) clearPreview();
+    };
     const showPreview = (card, src) => {
+        if (!previewEnabled) return;
         const bounds = card.getBoundingClientRect();
         const area = main.getBoundingClientRect();
         const onRight = bounds.left + bounds.width / 2 >= area.left + area.width / 2;
