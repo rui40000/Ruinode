@@ -5,6 +5,8 @@ const style = document.createElement('style');
 style.textContent = `
 .rui-lora-overlay{position:fixed;inset:0;background:#000a;z-index:100000;display:grid;place-items:center;font:14px system-ui;color:#ececf1}
 .rui-lora-dialog{position:relative;box-sizing:border-box;width:min(1240px,94vw);height:88vh;background:#191b21;border:1px solid #454955;border-radius:16px;display:flex;flex-direction:column;box-shadow:0 24px 100px #0009;overflow:hidden}
+.rui-lora-dialog[data-fullscreen=true]{width:100%;height:100%;border-radius:0}
+.rui-lora-dialog[data-fullscreen=true] .rui-lora-resize{display:none}
 .rui-lora-resize{position:absolute;z-index:2;touch-action:none;user-select:none}
 .rui-lora-resize[data-edge=n],.rui-lora-resize[data-edge=s]{left:12px;right:12px;height:7px;cursor:ns-resize}
 .rui-lora-resize[data-edge=e],.rui-lora-resize[data-edge=w]{top:12px;bottom:12px;width:7px;cursor:ew-resize}
@@ -15,14 +17,29 @@ style.textContent = `
 .rui-lora-resize[data-edge=nw],.rui-lora-resize[data-edge=se]{cursor:nwse-resize}
 .rui-lora-resize[data-edge=ne],.rui-lora-resize[data-edge=sw]{cursor:nesw-resize}
 .rui-lora-resize[data-edge=se]::after{content:'';position:absolute;right:3px;bottom:3px;width:8px;height:8px;border-right:2px solid #828da3;border-bottom:2px solid #828da3}
-.rui-lora-head{padding:18px 22px;border-bottom:1px solid #373b45;display:flex;gap:10px;align-items:center}
-.rui-lora-head strong{font-size:20px;flex:1}.rui-lora-dialog button{cursor:pointer;background:#323744;color:#eee;border:1px solid #4c5261;border-radius:7px;padding:8px 12px}
+.rui-lora-head{box-sizing:border-box;height:36px;flex:0 0 36px;padding:0 14px;border-bottom:1px solid #373b45;display:flex;gap:6px;align-items:center;cursor:grab;user-select:none;touch-action:none}
+.rui-lora-head:active{cursor:grabbing}
+.rui-lora-dialog[data-fullscreen=true] .rui-lora-head{cursor:default}
+.rui-lora-head strong{font-size:15px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rui-lora-dialog button{cursor:pointer;background:#323744;color:#eee;border:1px solid #4c5261;border-radius:7px;padding:8px 12px}
+.rui-lora-dialog .rui-lora-head button{flex:none;padding:3px 8px;border-radius:4px;font-size:12px;line-height:16px;white-space:nowrap}
 .rui-lora-toolbar{display:flex;gap:8px;padding:12px 20px;flex-wrap:wrap}.rui-lora-dialog input{background:#111319;border:1px solid #444b5a;color:#fff;border-radius:7px;padding:10px;min-width:80px}.rui-lora-path{flex:2}.rui-lora-search{flex:1}
-.rui-lora-main{display:flex;min-height:0;flex:1}.rui-lora-folders{width:220px;flex-shrink:0;overflow:auto;border-right:1px solid #373b45;padding:12px;display:flex;flex-direction:column;gap:6px}.rui-lora-folders[hidden]{display:none}.rui-lora-folders button{text-align:left;overflow-wrap:anywhere}
+.rui-lora-main{position:relative;display:flex;min-height:0;flex:1}.rui-lora-folders{width:220px;flex-shrink:0;overflow:auto;border-right:1px solid #373b45;padding:12px;display:flex;flex-direction:column;gap:6px}.rui-lora-folders[hidden]{display:none}.rui-lora-folders button{text-align:left;overflow-wrap:anywhere}
 .rui-lora-content{flex:1;min-width:0;overflow:auto;padding:10px 12px}.rui-lora-grid{columns:180px;column-gap:8px}
-.rui-lora-card{break-inside:avoid;display:block;width:100%;padding:0!important;overflow:hidden;text-align:left;margin:0 0 8px;border-radius:5px!important;transition:border-color .15s;background:#242833!important}.rui-lora-card:hover,.rui-lora-card:focus-visible{border-color:#84a9ff!important;outline:2px solid #84a9ff}.rui-lora-card[aria-pressed=true]{border-color:#88b7ff!important;box-shadow:0 0 0 2px #88b7ff}
-.rui-lora-card img{display:block;width:100%;height:auto;min-height:48px;max-height:380px;object-fit:contain;background:#101218}.rui-lora-empty{height:146px;display:grid;place-items:center;color:#9ca9bc;font-size:24px;background:linear-gradient(140deg,#2c364a,#161c28)}
-.rui-lora-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;margin:6px 8px;font-size:12px;line-height:16px}
+.rui-lora-card{position:relative;break-inside:avoid;display:block;width:100%;padding:0!important;overflow:hidden;text-align:left;margin:0 0 8px;border-radius:5px!important;transition:border-color .15s;background:#242833!important}
+.rui-lora-card:hover,.rui-lora-card:focus-visible{z-index:1;overflow:visible;border-color:#84a9ff!important;outline:2px solid #84a9ff}
+.rui-lora-card[aria-pressed=true]{border-color:#88b7ff!important;box-shadow:0 0 0 2px #88b7ff}
+.rui-lora-card img{display:block;width:100%;height:auto;min-height:48px;max-height:380px;object-fit:contain;background:#101218;border-radius:4px 4px 0 0}
+.rui-lora-empty{height:146px;display:grid;place-items:center;color:#9ca9bc;font-size:24px;background:linear-gradient(140deg,#2c364a,#161c28);border-radius:4px 4px 0 0}
+.rui-lora-caption{display:block;position:relative;height:44px}
+.rui-lora-caption-label{position:absolute;inset:auto 0 0;box-sizing:border-box;min-height:100%;background:#242833;border-radius:0 0 4px 4px;padding:6px 8px}
+.rui-lora-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font-size:12px;line-height:16px}
+.rui-lora-card:hover .rui-lora-name,.rui-lora-card:focus-visible .rui-lora-name{display:block;-webkit-line-clamp:unset}
+.rui-lora-hover-preview{position:absolute;z-index:3;inset-block:12px;inset-inline-end:12px;width:min(43%,600px);display:flex;align-items:center;justify-content:flex-end;pointer-events:none}
+.rui-lora-hover-preview[hidden]{display:none}
+.rui-lora-hover-preview[data-side=left]{inset-inline:12px auto;justify-content:flex-start}
+.rui-lora-hover-preview img{display:block;max-width:100%;max-height:100%;width:100%;height:auto;object-fit:contain;object-position:right center;filter:drop-shadow(0 4px 14px #000b)}
+.rui-lora-hover-preview[data-side=left] img{object-position:left center}
 .rui-lora-status{padding:10px 20px;color:#aeb9cb;border-top:1px solid #373b45;white-space:pre-wrap}
 @media(max-width:650px){.rui-lora-folders{width:135px}.rui-lora-grid{columns:145px}.rui-lora-dialog{height:94vh}}
 `;
@@ -30,10 +47,34 @@ document.head.append(style);
 const el = (tag, cls, txt) => { const x=document.createElement(tag); if(cls)x.className=cls;if(txt!=null)x.textContent=txt;return x; };
 let closeActive;
 
-function makeResizable(dialog) {
+const WINDOW_STORAGE_KEY = 'ruinode.loraPicker.window.v1';
+let lastWindowState;
+
+function loadWindowState() {
+    try {
+        lastWindowState ??= JSON.parse(localStorage.getItem(WINDOW_STORAGE_KEY));
+    } catch {
+        // 私密窗口或禁用存储时，页面内仍能记住窗口状态。
+    }
+    const box = lastWindowState?.box;
+    const validBox = box && [box.left, box.top, box.width, box.height].every(Number.isFinite)
+        && box.width > 0 && box.height > 0;
+    return {box: validBox ? box : null, fullscreen: lastWindowState?.fullscreen === true};
+}
+
+function setupWindow(dialog, head, fullscreenButton) {
     const margin = 8;
+    const state = loadWindowState();
     const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
-    const updateBox = (left, top, width, height) => {
+    const save = () => {
+        lastWindowState = state;
+        try {
+            localStorage.setItem(WINDOW_STORAGE_KEY, JSON.stringify(state));
+        } catch {
+            // 浏览器禁用本地存储时保留页面内状态。
+        }
+    };
+    const updateBox = ({left, top, width, height}) => {
         Object.assign(dialog.style, {
             position: 'absolute',
             left: left + 'px',
@@ -43,62 +84,103 @@ function makeResizable(dialog) {
         });
     };
 
-    for (const edge of ['n', 's', 'e', 'w', 'nw', 'ne', 'sw', 'se']) {
-        const handle = el('div', 'rui-lora-resize');
-        handle.dataset.edge = edge;
-        handle.setAttribute('aria-hidden', 'true');
-        let start;
-        handle.addEventListener('pointerdown', event => {
-            if (event.button !== 0 || start) return;
+    const applyState = () => {
+        dialog.dataset.fullscreen = String(state.fullscreen);
+        fullscreenButton.textContent = state.fullscreen ? '退出全屏' : '全屏';
+        fullscreenButton.setAttribute('aria-pressed', String(state.fullscreen));
+        if (state.fullscreen || !state.box) {
+            for (const prop of ['position', 'left', 'top', 'width', 'height']) {
+                dialog.style.removeProperty(prop);
+            }
+            return;
+        }
+        const width = Math.min(state.box.width, window.innerWidth - 2 * margin);
+        const height = Math.min(state.box.height, window.innerHeight - 2 * margin);
+        updateBox({
+            left: clamp(state.box.left, margin, window.innerWidth - width - margin),
+            top: clamp(state.box.top, margin, window.innerHeight - height - margin),
+            width,
+            height,
+        });
+    };
+    fullscreenButton.onclick = () => {
+        state.fullscreen = !state.fullscreen;
+        applyState();
+        save();
+    };
+
+    let drag;
+    const bindDrag = (target, edge) => {
+        target.addEventListener('pointerdown', event => {
+            if (event.button !== 0 || drag || state.fullscreen || event.target.closest('button')) return;
             event.preventDefault();
             event.stopPropagation();
-            start = {
+            drag = {
                 rect: dialog.getBoundingClientRect(),
                 pointer: event.pointerId,
                 x: event.clientX,
                 y: event.clientY,
             };
-            handle.setPointerCapture(event.pointerId);
+            target.setPointerCapture(event.pointerId);
         });
-        handle.addEventListener('pointermove', event => {
-            if (start?.pointer !== event.pointerId) return;
-            const rect = start.rect;
-            const dx = event.clientX - start.x;
-            const dy = event.clientY - start.y;
+        target.addEventListener('pointermove', event => {
+            if (drag?.pointer !== event.pointerId || !target.hasPointerCapture(event.pointerId)) return;
+            const {rect, x, y} = drag;
+            const dx = event.clientX - x;
+            const dy = event.clientY - y;
+            if (!edge) {
+                state.box = {
+                    left: clamp(rect.left + dx, margin, window.innerWidth - rect.width - margin),
+                    top: clamp(rect.top + dy, margin, window.innerHeight - rect.height - margin),
+                    width: rect.width,
+                    height: rect.height,
+                };
+                updateBox(state.box);
+                return;
+            }
             const minWidth = Math.min(460, rect.width);
             const minHeight = Math.min(360, rect.height);
             const left = edge.includes('w') ? clamp(rect.left + dx, margin, rect.right - minWidth) : rect.left;
             const right = edge.includes('e') ? clamp(rect.right + dx, rect.left + minWidth, window.innerWidth - margin) : rect.right;
             const top = edge.includes('n') ? clamp(rect.top + dy, margin, rect.bottom - minHeight) : rect.top;
             const bottom = edge.includes('s') ? clamp(rect.bottom + dy, rect.top + minHeight, window.innerHeight - margin) : rect.bottom;
-            updateBox(left, top, right - left, bottom - top);
+            state.box = {left, top, width: right - left, height: bottom - top};
+            updateBox(state.box);
         });
-        handle.addEventListener('lostpointercapture', () => { start = undefined; });
+        target.addEventListener('lostpointercapture', event => {
+            if (drag?.pointer !== event.pointerId) return;
+            drag = undefined;
+            save();
+        });
+    };
+
+    bindDrag(head);
+    for (const edge of ['n', 's', 'e', 'w', 'nw', 'ne', 'sw', 'se']) {
+        const handle = el('div', 'rui-lora-resize');
+        handle.dataset.edge = edge;
+        handle.setAttribute('aria-hidden', 'true');
+        bindDrag(handle, edge);
         dialog.append(handle);
     }
-
-    const fitViewport = () => {
-        if (!dialog.style.width) return;
-        const rect = dialog.getBoundingClientRect();
-        const width = Math.min(rect.width, window.innerWidth - 2 * margin);
-        const height = Math.min(rect.height, window.innerHeight - 2 * margin);
-        const left = clamp(rect.left, margin, window.innerWidth - width - margin);
-        const top = clamp(rect.top, margin, window.innerHeight - height - margin);
-        updateBox(left, top, width, height);
+    applyState();
+    window.addEventListener('resize', applyState);
+    return () => {
+        save();
+        window.removeEventListener('resize', applyState);
     };
-    window.addEventListener('resize', fitViewport);
-    return () => window.removeEventListener('resize', fitViewport);
 }
 
 export function openLoraPicker(node, widget){
     closeActive?.();
     const overlay=el('div','rui-lora-overlay'), dialog=el('div','rui-lora-dialog');
-    dialog.role='dialog';dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label','可视化 LoRA 文件选择器');
-    const head=el('div','rui-lora-head'), title=el('strong',null,'选择 LoRA · 可视化素材库');
+    const pickerTitle = 'Rui的Lora选择器';
+    dialog.role='dialog';dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label',pickerTitle);
+    const head=el('div','rui-lora-head'), title=el('strong',null,pickerTitle);
     const toggleFolders = el('button', 'rui-lora-toggle-folders', '收起目录');
     toggleFolders.setAttribute('aria-expanded', 'true');
     toggleFolders.setAttribute('aria-controls', 'rui-lora-folder-list');
-    const close=el('button',null,'关闭 ×');head.append(title,toggleFolders,close);
+    const fullscreen = el('button', 'rui-lora-fullscreen', '全屏');
+    const close=el('button',null,'关闭 ×');head.append(title,toggleFolders,fullscreen,close);
     const bar=el('div','rui-lora-toolbar'), home=el('button',null,'盘符 / 根目录'),up=el('button',null,'上一级'), path=el('input','rui-lora-path'), go=el('button',null,'进入目录'), search=el('input','rui-lora-search'), clear=el('button',null,'不使用 LoRA');
     path.placeholder='输入本机目录，例如 E:\\Models\\loras';path.setAttribute('aria-label','目录路径');search.placeholder='搜索当前目录的 LoRA 名称';search.setAttribute('aria-label','搜索 LoRA');
     bar.append(home,up,path,go,search,clear);
@@ -109,21 +191,43 @@ export function openLoraPicker(node, widget){
         toggleFolders.textContent = folders.hidden ? '展开目录' : '收起目录';
         toggleFolders.setAttribute('aria-expanded', String(!folders.hidden));
     };
-    content.append(grid);main.append(folders,content);dialog.append(head,bar,main,status);overlay.append(dialog);document.body.append(overlay);
-    const stopResizing = makeResizable(dialog);
+    const hoverPreview = el('div', 'rui-lora-hover-preview');
+    hoverPreview.hidden = true;
+    hoverPreview.setAttribute('aria-hidden', 'true');
+    const clearPreview = () => {
+        hoverPreview.hidden = true;
+        hoverPreview.replaceChildren();
+    };
+    const showPreview = (card, src) => {
+        const bounds = card.getBoundingClientRect();
+        const area = main.getBoundingClientRect();
+        const onRight = bounds.left + bounds.width / 2 >= area.left + area.width / 2;
+        hoverPreview.dataset.side = onRight ? 'left' : 'right';
+        hoverPreview.hidden = true;
+        const image = el('img');
+        image.alt = '';
+        image.onload = () => {
+            if (hoverPreview.firstChild === image) hoverPreview.hidden = false;
+        };
+        hoverPreview.replaceChildren(image);
+        image.src = src;
+    };
+    content.append(grid);main.append(folders,content,hoverPreview);dialog.append(head,bar,main,status);overlay.append(dialog);document.body.append(overlay);
+    const stopWindow = setupWindow(dialog, head, fullscreen);
     const oldFocus=document.activeElement;let disposed=false,request=0,data={dirs:[],files:[]};
-    const finish=()=>{disposed=true;stopResizing();overlay.remove();document.removeEventListener('keydown',key);if(closeActive===finish)closeActive=null;oldFocus?.focus?.();};
+    const finish=()=>{disposed=true;stopWindow();overlay.remove();document.removeEventListener('keydown',key);if(closeActive===finish)closeActive=null;oldFocus?.focus?.();};
     const key=e=>{if(e.key==='Escape'){e.stopPropagation();finish();}};document.addEventListener('keydown',key);closeActive=finish;
     overlay.addEventListener('pointerdown',e=>e.stopPropagation());
     overlay.addEventListener('keydown',e=>{key(e);e.stopPropagation();});
     close.onclick=finish;overlay.onclick=e=>{if(e.target===overlay)finish();};
     const select=value=>{widget.value=value;widget.callback?.(value);node.graph?.setDirtyCanvas(true,true);finish();};clear.onclick=()=>select('None');
     const render=()=>{
+        clearPreview();
         grid.replaceChildren();const q=search.value.trim().toLocaleLowerCase();const files=data.files.filter(f=>f.name.toLocaleLowerCase().includes(q));
         for(const f of files){
             const card=el('button','rui-lora-card');
-            card.title = f.name;
-            card.setAttribute('aria-label', f.name);
+            const name = f.name.replace(/\.[^.]+$/, '');
+            card.setAttribute('aria-label', name);
             card.setAttribute('aria-pressed',String(widget.value===f.value));
             if(f.thumbnail){
                 const im=el('img');
@@ -133,10 +237,17 @@ export function openLoraPicker(node, widget){
                 im.onerror=()=>im.replaceWith(el('div','rui-lora-empty','预览加载失败'));
                 im.src=api.apiURL('/ruinode/loras/thumbnail?'+query);
                 card.append(im);
+                card.addEventListener('pointerenter', () => showPreview(card, im.src));
+                card.addEventListener('pointerleave', clearPreview);
             }else{
                 card.append(el('div','rui-lora-empty','LoRA · 无预览'));
             }
-            card.append(el('span','rui-lora-name',f.name));card.onclick=()=>select(f.value);grid.append(card);
+            const caption = el('span', 'rui-lora-caption');
+            const label = el('span', 'rui-lora-caption-label');
+            label.append(el('span', 'rui-lora-name', name));
+            caption.append(label);
+            card.append(caption);
+            card.onclick=()=>select(f.value);grid.append(card);
         }
         if(!files.length)grid.append(el('p',null,q?'没有匹配的 LoRA':'此目录没有支持的 LoRA 文件，请进入子目录。'));
         status.textContent=`${data.dirs.length} 个目录 · ${files.length} / ${data.files.length} 个 LoRA　|　缩略图取同目录同名图片　|　浏览的是 ComfyUI 服务器本机磁盘`;
