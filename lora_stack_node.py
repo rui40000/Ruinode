@@ -3,7 +3,6 @@
 import os
 from pathlib import Path
 import io
-import hashlib
 import asyncio
 import folder_paths
 from aiohttp import web
@@ -11,7 +10,13 @@ from PIL import Image, ImageOps
 
 EXTENSIONS = {'.safetensors', '.ckpt', '.pt', '.pth', '.bin'}
 IMAGES = ('.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp')
-_THUMBS = {}  # 只允许读取本次目录浏览发现的配对图片，不提供任意文件下载
+
+
+def preview_names(model):
+    """按优先级列出模型允许使用的同目录预览文件名。"""
+    for stem in (model.stem, model.stem + '.preview', model.name):
+        for suffix in IMAGES:
+            yield stem + suffix
 
 
 def roots():
@@ -56,24 +61,15 @@ def browse(path=''):
     # 单层读取，避免在整块硬盘递归扫描；用户通过目录逐级进入
     with os.scandir(p) as scan:
         entries = sorted(scan, key=lambda x: x.name.casefold())
-    siblings = {x.name.casefold(): x.path for x in entries if x.is_file()}
+    siblings = {x.name.casefold(): x.name for x in entries if x.is_file()}
     for item in entries:
         try:
             q = Path(item.path)
             if item.is_dir():
                 dirs.append({'name': item.name, 'path': str(q)})
             elif item.is_file() and q.suffix.lower() in EXTENSIONS:
-                thumb = None
-                for stem in (q.stem, q.stem + '.preview', q.name):
-                    for ext in IMAGES:
-                        hit = siblings.get((stem + ext).casefold())
-                        if hit:
-                            token = hashlib.sha256(os.fsencode(hit)).hexdigest()
-                            _THUMBS[token] = hit
-                            thumb = token
-                            break
-                    if thumb:
-                        break
+                thumb = next((siblings[name.casefold()] for name in preview_names(q)
+                              if name.casefold() in siblings), None)
                 files.append({'name': q.name, 'value': canonical_name(q.resolve()),
                               'path': str(q), 'thumbnail': thumb, 'size': item.stat().st_size})
         except (OSError, ValueError):
@@ -81,11 +77,15 @@ def browse(path=''):
     return {'path': str(p), 'parent': str(p.parent), 'dirs': dirs, 'files': files}
 
 
-def thumbnail(token):
-    path = _THUMBS.get(token)
-    if not path:
-        raise FileNotFoundError('缩略图不存在，请刷新目录')
-    with Image.open(path) as im:
+def thumbnail(model_path, image_name):
+    model = Path(model_path)
+    if not (model.is_absolute() and model.suffix.lower() in EXTENSIONS and model.is_file()):
+        raise FileNotFoundError('LoRA 文件不存在')
+    # 请求只允许读取该 LoRA 同目录下符合配对规则的图片。
+    if image_name.casefold() not in {name.casefold() for name in preview_names(model)}:
+        raise FileNotFoundError('没有同名预览图片')
+    preview = model.parent / image_name
+    with preview.open('rb') as source, Image.open(source) as im:
         im.seek(0)
         im = ImageOps.exif_transpose(im).convert('RGB')
         im.thumbnail((384, 512))
@@ -102,13 +102,17 @@ def register_routes():
             return web.json_response(await asyncio.to_thread(browse, request.query.get('path', '')))
         except (OSError, ValueError) as e:
             return web.json_response({'error': str(e)}, status=400)
-    @PromptServer.instance.routes.get('/ruinode/loras/thumbnail/{token}')
+    @PromptServer.instance.routes.get('/ruinode/loras/thumbnail')
     async def preview(request):
         try:
-            data = await asyncio.to_thread(thumbnail, request.match_info['token'])
+            data = await asyncio.to_thread(
+                thumbnail, request.query.get('file', ''), request.query.get('image', '')
+            )
             return web.Response(body=data, content_type='image/jpeg', headers={'Cache-Control': 'no-cache'})
-        except (OSError, ValueError):
+        except FileNotFoundError:
             raise web.HTTPNotFound()
+        except (OSError, ValueError, Image.DecompressionBombError):
+            raise web.HTTPUnprocessableEntity()
 
 
 class RuiLoraStack:

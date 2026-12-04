@@ -30,8 +30,13 @@ class LoraTests(unittest.TestCase):
             self.assertEqual(len(d['files']),1);self.assertEqual(d['dirs'][0]['name'],'子目录')
             f=d['files'][0];self.assertEqual(f['value'],str((p/'模型.safetensors').resolve()))
             self.assertEqual(m.resolve_lora(f['value']),f['value'])
-            self.assertTrue(m.thumbnail(f['thumbnail']).startswith(b'\xff\xd8'))
-            with self.assertRaises(FileNotFoundError):m.thumbnail('unlisted')
+            self.assertEqual(f['thumbnail'], '模型.PNG')
+            # 图片接口可以在未浏览该目录的进程里直接生成匹配预览。
+            isolated = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(isolated)
+            self.assertTrue(isolated.thumbnail(f['path'], f['thumbnail']).startswith(b'\xff\xd8'))
+            with self.assertRaises(FileNotFoundError):
+                isolated.thumbnail(f['path'], '../模型.PNG')
             with self.assertRaises(ValueError):m.resolve_lora(str(p/'不显示.txt'))
 
     def test_apply_sequential_and_optional_clip(self):

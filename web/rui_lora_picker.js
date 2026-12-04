@@ -39,8 +39,17 @@ export function openLoraPicker(node, widget){
         grid.replaceChildren();const q=search.value.trim().toLocaleLowerCase();const files=data.files.filter(f=>f.name.toLocaleLowerCase().includes(q));
         for(const f of files){
             const card=el('button','rui-lora-card');card.title=f.path;card.setAttribute('aria-pressed',String(widget.value===f.value));
-            const placeholder=()=>el('div','rui-lora-empty','LoRA · 无预览');
-            if(f.thumbnail){const im=el('img');im.loading='lazy';im.alt=f.name;im.src=api.apiURL('/ruinode/loras/thumbnail/'+f.thumbnail);im.onerror=()=>im.replaceWith(placeholder());card.append(im);}else card.append(placeholder());
+            if(f.thumbnail){
+                const im=el('img');
+                const query=new URLSearchParams({file:f.path,image:f.thumbnail});
+                im.loading='lazy';
+                im.alt=f.name;
+                im.onerror=()=>im.replaceWith(el('div','rui-lora-empty','预览加载失败'));
+                im.src=api.apiURL('/ruinode/loras/thumbnail?'+query);
+                card.append(im);
+            }else{
+                card.append(el('div','rui-lora-empty','LoRA · 无预览'));
+            }
             card.append(el('span','rui-lora-name',f.name));card.onclick=()=>select(f.value);grid.append(card);
         }
         if(!files.length)grid.append(el('p',null,q?'没有匹配的 LoRA':'此目录没有支持的 LoRA 文件，请进入子目录。'));
